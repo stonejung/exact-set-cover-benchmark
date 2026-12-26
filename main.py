@@ -51,17 +51,20 @@ def solve_one(universe, masks):
             c |= s
         conflict.append(c)
     pack_order = sorted(range(universe), key=lambda e: conflict[e].bit_count())
+    # Pre-pair each element's bit with its conflict mask so the hot
+    # packing loop avoids shifts and list indexing per element.
+    pack_items = [(1 << e, conflict[e]) for e in pack_order]
 
     def packing(uncovered, cap):
         # Greedy maximal set of elements no two of which share a subset.
         cnt = 0
         rem = uncovered
-        for e in pack_order:
-            if rem >> e & 1:
+        for bit, conf in pack_items:
+            if rem & bit:
                 cnt += 1
                 if cnt > cap:
                     return cnt
-                rem &= ~conflict[e]
+                rem &= ~conf
                 if not rem:
                     break
         return cnt
@@ -111,8 +114,11 @@ def solve_one(universe, masks):
             mm ^= lsb
     cover_comp = [tuple(c) for c in cover_comp]
 
+    n_prefix = len(size_prefix)
+
     def cap_for(rem):
-        return size_prefix[rem] if rem < len(size_prefix) else full.bit_count()
+        # full has exactly `universe` bits set, so no bit_count call needed.
+        return size_prefix[rem] if rem < n_prefix else universe
 
     def beam_search(target, width):
         """Depth of a cover of at most `target` subsets, or None.
